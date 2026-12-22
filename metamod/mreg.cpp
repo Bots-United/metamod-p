@@ -105,6 +105,10 @@ MRegCmdList::MRegCmdList(void)
 {
 	int i;
 	mlist = (MRegCmd *) calloc(1, size * sizeof(MRegCmd));
+	if(!mlist) {
+		size=0;		// empty list, add() will retry allocation
+		return;
+	}
 	// initialize array
 	for(i=0; i < size; i++)
 		mlist[i].init(i+1);		// 1-based index
@@ -283,6 +287,10 @@ MRegCvarList::MRegCvarList(void)
 {
 	int i;
 	vlist = (MRegCvar *) calloc(1, size * sizeof(MRegCvar));
+	if(!vlist) {
+		size=0;		// empty list, add() will retry allocation
+		return;
+	}
 	// initialize array
 	for(i=0; i < size; i++)
 		vlist[i].init(i+1);		// 1-based
