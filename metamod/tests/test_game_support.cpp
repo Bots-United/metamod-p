@@ -652,6 +652,41 @@ static int test_install_gamedll_partial_write(void)
 	return 0;
 }
 
+static int test_install_gamedll_failed_write(void)
+{
+	TEST("install_gamedll - failed write doesn't leave empty file");
+	mock_reset();
+	g_engfuncs.pfnLoadFileForMe = mock_pfnLoadFileForMe;
+	g_engfuncs.pfnFreeFile = mock_pfnFreeFile;
+
+	const char *dir = make_tmp_dir();
+	if (!dir) { printf("SKIP (no tmpdir)\n"); tests_run--; return 0; }
+	char dest[512];
+	snprintf(dest, sizeof(dest), "%s/failed.so", dir);
+
+	// With file size limit of zero, write returns -1 instead of writing
+	// partially. That also raises SIGXFSZ, which has to be ignored.
+	struct rlimit old_rlim, new_rlim;
+	getrlimit(RLIMIT_FSIZE, &old_rlim);
+	new_rlim.rlim_cur = 0;
+	new_rlim.rlim_max = old_rlim.rlim_max;
+	void (*old_handler)(int) = signal(SIGXFSZ, SIG_IGN);
+	setrlimit(RLIMIT_FSIZE, &new_rlim);
+
+	mBOOL ret = install_gamedll((char *)"dlls/cs.so", dest);
+
+	setrlimit(RLIMIT_FSIZE, &old_rlim);
+	signal(SIGXFSZ, old_handler);
+
+	ASSERT_INT(ret, mFALSE);
+	struct stat st;
+	ASSERT_TRUE(stat(dest, &st) != 0);
+
+	cleanup_tmp_dir();
+	PASS();
+	return 0;
+}
+
 // ============================================================
 // setup_gamedll - override with bare filename (no '/')
 // ============================================================
@@ -724,6 +759,7 @@ int main(void)
 
 	fail |= test_setup_gamedll_bare_override();
 	fail |= test_install_gamedll_partial_write();
+	fail |= test_install_gamedll_failed_write();
 
 	printf("\n%d/%d tests passed\n", tests_passed, tests_run);
 	return fail ? EXIT_FAILURE : EXIT_SUCCESS;
