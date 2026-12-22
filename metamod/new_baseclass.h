@@ -43,13 +43,15 @@ public:
 	class_metamod_new(void) { };
 	
 	// Operators
-	inline void * operator new(size_t size) {
+	// These return NULL on failure, so they have to be declared throw();
+	// otherwise compiler may assume non-NULL and drop callers' checks.
+	inline void * operator new(size_t size) throw() {
 		if(size==0)
 			return(calloc(1, 1));
 		return(calloc(1, size));
 	}
 	
-	inline void * operator new[](size_t size) {
+	inline void * operator new[](size_t size) throw() {
 		if(size==0)
 			return(calloc(1, 1));
 		return(calloc(1, size));
