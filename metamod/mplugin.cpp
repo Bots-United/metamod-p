@@ -723,6 +723,10 @@ mBOOL DLLINTERNAL MPlugin::query(void) {
 	else {
 		META_DEBUG(6, ("dll: Plugin '%s': Called Meta_Query() successfully", 
 					desc));
+		// Utility functions the plugin called from Meta_Query() may have
+		// set meta_errno (ie GetUserMsgID with an unknown msg); that isn't
+		// a failure of the query itself.
+		meta_errno=ME_NOERROR;
 	}
 
 	// Check for interface differences...  Generally, a difference in major
@@ -760,6 +764,15 @@ mBOOL DLLINTERNAL MPlugin::query(void) {
 					desc, META_INTERFACE_VERSION, mmajor, mminor, info->ifvers, pmajor, pminor);
 	}
 	
+	if(!info) {
+		// error from Meta_Query is already logged above
+		if(meta_errno == ME_NOERROR) {
+			META_WARNING("dll: Failed query plugin '%s'; Empty info structure", desc);
+			meta_errno=ME_NULLRESULT;
+		}
+		// caller will dlclose()
+		return(mFALSE);
+	}
 	if(meta_errno == ME_IFVERSION) {
 		META_WARNING("dll: Rejected plugin '%s' due to interface version incompatibility (mm=%s, pl=%s)", desc, META_INTERFACE_VERSION, info->ifvers);
 		// meta_errno is set already above
@@ -771,11 +784,6 @@ mBOOL DLLINTERNAL MPlugin::query(void) {
 		return(mFALSE);
 	}
 	
-	if(!info) {
-		META_WARNING("dll: Failed query plugin '%s'; Empty info structure", desc);
-		// caller will dlclose()
-		RETURN_ERRNO(mFALSE, ME_NULLRESULT);
-	}
 	// Replace temporary desc with plugin's internal name.
 	if(desc[0] == '<')
 		STRNCPY(desc, info->name, sizeof(desc));
