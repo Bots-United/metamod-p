@@ -22,8 +22,8 @@
 // Win32 stub control (defined in win32_stubs.cpp)
 extern void win32_stub_reset(void);
 extern void win32_stub_set_virtualprotect_fail(bool);
-extern void win32_stub_set_calloc_fail_after(int);
-extern void win32_stub_set_virtualalloc_fail_after(int);
+extern void win32_stub_set_calloc_fail_nth(int);
+extern void win32_stub_set_virtualalloc_fail_nth(int);
 extern void win32_stub_free_virtualallocs(void);
 extern void win32_stub_set_tracking_callocs(bool);
 extern void win32_stub_free_tracked_callocs(void);
@@ -281,9 +281,9 @@ static int test_virtualprotect_fail(void)
 	return 0;
 }
 
-// Lets n allocations succeed and fails the rest. Stores number of functions
+// Fails only the nth allocation, counted from zero. Stores number of functions
 // that MM module exports afterwards, which should stay unchanged.
-static int combine_with_failed_alloc(void (*set_fail_after)(int), int n, int *num_functions)
+static int combine_with_failed_alloc(void (*set_fail_nth)(int), int n, int *num_functions)
 {
 	mock_reset(); win32_stub_reset();
 
@@ -294,9 +294,9 @@ static int combine_with_failed_alloc(void (*set_fail_after)(int), int n, int *nu
 	struct fake_module gd = make_fake_module(1, gd_names);
 
 	win32_stub_set_tracking_callocs(true);
-	set_fail_after(n);
+	set_fail_nth(n);
 	int ret = init_linkent_replacement(mm.handle, gd.handle);
-	set_fail_after(-1);
+	set_fail_nth(-1);
 	win32_stub_set_tracking_callocs(false);
 
 	IMAGE_NT_HEADERS *nt = (IMAGE_NT_HEADERS *)(mm.base + 64);
@@ -315,7 +315,7 @@ static int test_calloc_fail(void)
 	TEST("init_linkent_replacement(win32) - calloc failure returns 0");
 	for (int i = 0; i < 2; i++) {
 		int num;
-		int ret = combine_with_failed_alloc(win32_stub_set_calloc_fail_after, i, &num);
+		int ret = combine_with_failed_alloc(win32_stub_set_calloc_fail_nth, i, &num);
 		ASSERT_INT(ret, 0);
 		ASSERT_INT(num, 1);
 	}
@@ -328,7 +328,7 @@ static int test_virtualalloc_fail(void)
 	TEST("init_linkent_replacement(win32) - VirtualAlloc failure returns 0");
 	for (int i = 0; i < 2; i++) {
 		int num;
-		int ret = combine_with_failed_alloc(win32_stub_set_virtualalloc_fail_after, i, &num);
+		int ret = combine_with_failed_alloc(win32_stub_set_virtualalloc_fail_nth, i, &num);
 		ASSERT_INT(ret, 0);
 		ASSERT_INT(num, 1);
 	}
