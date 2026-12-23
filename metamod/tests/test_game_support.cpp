@@ -2,6 +2,7 @@
 // metamod-p - tests for game_support.cpp
 //
 
+#include <errno.h>
 #include <stdlib.h>
 #include <string.h>
 #include <signal.h>
@@ -637,11 +638,12 @@ static int test_install_gamedll_partial_write(void)
 	mock_large_free_called = 0;
 	memset(mock_large_data, 'A', sizeof(mock_large_data));
 	mBOOL ret = install_gamedll((char *)"dlls/cs.so", dest);
-	ASSERT_INT(ret, mFALSE);
 
 	// Restore rlimit and signal mask
 	setrlimit(RLIMIT_FSIZE, &old_rlim);
 	sigprocmask(SIG_SETMASK, &old_mask, NULL);
+
+	ASSERT_INT(ret, mFALSE);
 
 	// The file should have been cleaned up (unlinked)
 	struct stat st;
@@ -683,6 +685,112 @@ static int test_install_gamedll_failed_write(void)
 	ASSERT_TRUE(stat(dest, &st) != 0);
 
 	cleanup_tmp_dir();
+	PASS();
+	return 0;
+}
+
+// Linked with --wrap=close
+static bool mock_close_fail = false;
+extern "C" int __real_close(int fd);
+extern "C" int __wrap_close(int fd)
+{
+	int ret = __real_close(fd);
+	if (mock_close_fail) {
+		errno = EIO;
+		return -1;
+	}
+	return ret;
+}
+
+static int test_install_gamedll_failed_close(void)
+{
+	TEST("install_gamedll - failed close returns mFALSE and cleans up");
+	mock_reset();
+	g_engfuncs.pfnLoadFileForMe = mock_pfnLoadFileForMe;
+	g_engfuncs.pfnFreeFile = mock_pfnFreeFile;
+
+	const char *dir = make_tmp_dir();
+	if (!dir) { printf("SKIP (no tmpdir)\n"); tests_run--; return 0; }
+	char dest[512];
+	snprintf(dest, sizeof(dest), "%s/failed_close.so", dir);
+
+	mock_close_fail = true;
+	mBOOL ret = install_gamedll((char *)"dlls/cs.so", dest);
+	mock_close_fail = false;
+
+	struct stat st;
+	int stat_ret = stat(dest, &st);
+	cleanup_tmp_dir();
+	ASSERT_INT(ret, mFALSE);
+	ASSERT_TRUE(stat_ret != 0);
+
+	PASS();
+	return 0;
+}
+
+static byte *mock_pfnLoadFileForMe_empty(char *name, int *length)
+{
+	(void)name;
+	if (length) *length = 0;
+	return mock_cache_data;
+}
+
+static int test_install_gamedll_empty_cachefile(void)
+{
+	TEST("install_gamedll - empty file in cache is not installed");
+	mock_reset();
+	g_engfuncs.pfnLoadFileForMe = mock_pfnLoadFileForMe_empty;
+	g_engfuncs.pfnFreeFile = mock_pfnFreeFile;
+
+	const char *dir = make_tmp_dir();
+	if (!dir) { printf("SKIP (no tmpdir)\n"); tests_run--; return 0; }
+	char dest[512];
+	snprintf(dest, sizeof(dest), "%s/empty.so", dir);
+
+	mock_free_called = 0;
+	mBOOL ret = install_gamedll((char *)"dlls/cs.so", dest);
+
+	struct stat st;
+	int stat_ret = stat(dest, &st);
+	cleanup_tmp_dir();
+	ASSERT_INT(ret, mFALSE);
+	ASSERT_INT(mock_free_called, 1);
+	ASSERT_TRUE(stat_ret != 0);
+
+	PASS();
+	return 0;
+}
+
+static int test_install_gamedll_warns_empty_dest(void)
+{
+	TEST("install_gamedll - warns only if existing dest is empty");
+	mock_reset();
+	g_engfuncs.pfnLoadFileForMe = mock_pfnLoadFileForMe;
+	g_engfuncs.pfnFreeFile = mock_pfnFreeFile;
+
+	const char *dir = make_tmp_dir();
+	if (!dir) { printf("SKIP (no tmpdir)\n"); tests_run--; return 0; }
+	char dest[512];
+	snprintf(dest, sizeof(dest), "%s/existing.so", dir);
+
+	make_dummy_file(dir, "existing.so");
+	mBOOL ret_nonempty = install_gamedll((char *)"dlls/cs.so", dest);
+	int alerts_nonempty = mock_get_alert_count();
+
+	truncate(dest, 0);
+	mBOOL ret_empty = install_gamedll((char *)"dlls/cs.so", dest);
+	int alerts_empty = mock_get_alert_count();
+
+	struct stat st;
+	int stat_ret = stat(dest, &st);
+	cleanup_tmp_dir();
+	ASSERT_INT(ret_nonempty, mFALSE);
+	ASSERT_INT(alerts_nonempty, 0);
+	ASSERT_INT(ret_empty, mFALSE);
+	ASSERT_INT(alerts_empty, 1);
+	ASSERT_STR_CONTAINS(mock_get_alert_msg(0), "please delete it");
+	ASSERT_INT(stat_ret, 0);
+
 	PASS();
 	return 0;
 }
@@ -760,6 +868,9 @@ int main(void)
 	fail |= test_setup_gamedll_bare_override();
 	fail |= test_install_gamedll_partial_write();
 	fail |= test_install_gamedll_failed_write();
+	fail |= test_install_gamedll_failed_close();
+	fail |= test_install_gamedll_empty_cachefile();
+	fail |= test_install_gamedll_warns_empty_dest();
 
 	printf("\n%d/%d tests passed\n", tests_passed, tests_run);
 	return fail ? EXIT_FAILURE : EXIT_SUCCESS;

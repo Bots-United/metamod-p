@@ -64,7 +64,7 @@ test_conf_meta: test_conf_meta.o $(COMMON_OBJS) conf_meta.o
 
 test_game_support: test_game_support.o $(COMMON_OBJS) game_support.o \
     game_autodetect.o osdep_detect_gamedll_linux.o conf_meta.o fake_gamedll.so
-	${CXX} $(EXTRA_FLAGS) -o $@ $(filter %.o,$^) -ldl
+	${CXX} $(EXTRA_FLAGS) -o $@ $(filter %.o,$^) -ldl -Wl,--wrap=close
 
 test_game_autodetect: test_game_autodetect.o $(COMMON_OBJS) game_autodetect.o \
     osdep_detect_gamedll_linux.o fake_gamedll.so
