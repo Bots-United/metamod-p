@@ -192,7 +192,7 @@ static void buffered_ALERT(MLOG_SERVICE service, ALERT_TYPE atype, const char *p
 	BufferedMessage *msg;
 
 	if (NULL != g_engfuncs.pfnAlertMessage) {
-		vsnprintf(buf, sizeof(buf), fmt, ap);
+		safevoid_vsnprintf(buf, sizeof(buf), fmt, ap);
 		ALERT(atype, "%s %s\n", prefix, buf);
 		return;
 	}
@@ -206,7 +206,7 @@ static void buffered_ALERT(MLOG_SERVICE service, ALERT_TYPE atype, const char *p
 	msg->service = service;
 	msg->atype = atype;
 	msg->prefix = prefix;
-	vsnprintf(msg->buf, sizeof(msg->buf), fmt, ap);
+	safevoid_vsnprintf(msg->buf, sizeof(msg->buf), fmt, ap);
 	msg->next = NULL;
 
 	if (NULL == messageQueueEnd) {

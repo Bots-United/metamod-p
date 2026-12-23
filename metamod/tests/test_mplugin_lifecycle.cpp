@@ -79,6 +79,7 @@ static bool g_gameinit_called;
 
 static plugin_info_t g_fake_info;
 static bool g_meta_query_null_info;
+static META_ERRNO g_meta_query_errno;
 static char g_plugin_ifvers[32];
 static bool g_provide_api_tables;
 
@@ -103,6 +104,9 @@ static int fake_Meta_Query(char *, plugin_info_t **pinfo, mutil_funcs_t *)
 		*pinfo = &g_fake_info;
 	else
 		*pinfo = NULL;
+	// Utility functions called by plugin can leave meta_errno set.
+	if (g_meta_query_errno != ME_NOERROR)
+		meta_errno = g_meta_query_errno;
 	return g_meta_query_return;
 }
 
@@ -218,6 +222,7 @@ static void reset_mock_dl(void)
 	g_gameinit_called = false;
 
 	g_meta_query_null_info = false;
+	g_meta_query_errno = ME_NOERROR;
 	g_provide_api_tables = false;
 
 	memset(&g_fake_info, 0, sizeof(g_fake_info));
@@ -385,6 +390,39 @@ static int test_load_null_info(void)
 	ASSERT_TRUE(meta_errno == ME_NULLRESULT);
 	ASSERT_TRUE(plug.status == PL_BADFILE);
 	ASSERT_TRUE(g_dlclose_called);
+	teardown_globals();
+	PASS();
+	return 0;
+}
+
+static int test_load_query_ok_with_stale_errno(void)
+{
+	TEST("load - successful Meta_Query ignores leftover meta_errno");
+	setup_globals();
+	g_meta_query_errno = ME_NOTFOUND;
+	MPlugin plug;
+	setup_plugin_for_load(&plug, "dlls/stale.so");
+	mBOOL ret = plug.load(PT_ANYTIME);
+	ASSERT_TRUE(ret == mTRUE);
+	ASSERT_TRUE(plug.status == PL_RUNNING);
+	plug.free_api_pointers();
+	teardown_globals();
+	PASS();
+	return 0;
+}
+
+static int test_load_null_info_with_stale_ifversion(void)
+{
+	TEST("load - null info with leftover ME_IFVERSION doesn't crash");
+	setup_globals();
+	g_meta_query_null_info = true;
+	g_meta_query_errno = ME_IFVERSION;
+	MPlugin plug;
+	setup_plugin_for_load(&plug, "dlls/stalenull.so");
+	mBOOL ret = plug.load(PT_ANYTIME);
+	ASSERT_TRUE(ret == mFALSE);
+	ASSERT_TRUE(meta_errno == ME_NULLRESULT);
+	ASSERT_TRUE(plug.status == PL_BADFILE);
 	teardown_globals();
 	PASS();
 	return 0;
@@ -1427,6 +1465,8 @@ int main(void)
 	fail |= test_load_missing_givefnptrstodll();
 	fail |= test_load_meta_query_error();
 	fail |= test_load_null_info();
+	fail |= test_load_query_ok_with_stale_errno();
+	fail |= test_load_null_info_with_stale_ifversion();
 	fail |= test_load_missing_meta_attach();
 	fail |= test_load_meta_attach_error();
 	fail |= test_load_loadtime_not_allowed();

@@ -236,6 +236,45 @@ static int test_buffered_flush_roundtrip(void)
 	return 0;
 }
 
+// Records length of the message argument of ALERT(atype, "%s %s\n", prefix, msg)
+static int long_alert_len;
+static void long_alert_capture(ALERT_TYPE, char *fmt, ...)
+{
+	va_list ap;
+	va_start(ap, fmt);
+	(void)va_arg(ap, const char *);
+	long_alert_len = (int)strlen(va_arg(ap, const char *));
+	va_end(ap);
+}
+
+static int test_long_alert_is_terminated(void)
+{
+	TEST("buffered_ALERT - too long message is truncated and terminated");
+	mock_reset();
+	void (*saved_alert)(ALERT_TYPE, char *, ...) = g_engfuncs.pfnAlertMessage;
+	char longmsg[MAX_LOGMSG_LEN * 2];
+	memset(longmsg, 'C', sizeof(longmsg) - 1);
+	longmsg[sizeof(longmsg) - 1] = '\0';
+
+	// Direct path
+	g_engfuncs.pfnAlertMessage = long_alert_capture;
+	long_alert_len = 0;
+	META_WARNING("%s", longmsg);
+	ASSERT_INT(long_alert_len, MAX_LOGMSG_LEN - 1);
+
+	// Queued path
+	g_engfuncs.pfnAlertMessage = NULL;
+	META_WARNING("%s", longmsg);
+	g_engfuncs.pfnAlertMessage = long_alert_capture;
+	long_alert_len = 0;
+	flush_ALERT_buffer();
+	ASSERT_INT(long_alert_len, MAX_LOGMSG_LEN - 1);
+
+	g_engfuncs.pfnAlertMessage = saved_alert;
+	PASS();
+	return 0;
+}
+
 static int test_buffered_flush_skips_dev_when_zero(void)
 {
 	TEST("flush_ALERT_buffer - skips DEV messages when developer=0");
@@ -317,6 +356,7 @@ int main(void)
 
 	fail |= test_buffered_alert_queues();
 	fail |= test_buffered_flush_roundtrip();
+	fail |= test_long_alert_is_terminated();
 	fail |= test_buffered_flush_skips_dev_when_zero();
 	fail |= test_buffered_flush_shows_dev_when_nonzero();
 

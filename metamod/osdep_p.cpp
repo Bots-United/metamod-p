@@ -56,6 +56,8 @@ DIR * DLLINTERNAL my_opendir(const char *path)
 	
 	// Get memory for new DIR object
 	dir = (DIR*)calloc(1, sizeof(DIR));
+	if(!dir)
+		return(0);
 	
 	// Start searching
 	dir->handle = FindFirstFileA(search_path, &dir->find_data);

@@ -295,6 +295,46 @@ static int test_regcvarlist_add_grow_strdup_fail(void)
 }
 
 // ============================================================
+// Constructors - initial calloc failure leaves empty, growable list
+// ============================================================
+
+static int test_regcmdlist_ctor_calloc_fail(void)
+{
+	TEST("MRegCmdList - calloc failure in constructor, add recovers");
+	mock_reset();
+	mock_alloc_reset();
+
+	mock_alloc_fail_after(0);
+	MRegCmdList list;
+	mock_alloc_reset();
+	ASSERT_PTR_NULL(list.find("some_cmd"));
+	MRegCmd *result = list.add("some_cmd");
+	ASSERT_PTR_NOT_NULL(result);
+	ASSERT_TRUE(list.find("some_cmd") == result);
+
+	PASS();
+	return 0;
+}
+
+static int test_regcvarlist_ctor_calloc_fail(void)
+{
+	TEST("MRegCvarList - calloc failure in constructor, add recovers");
+	mock_reset();
+	mock_alloc_reset();
+
+	mock_alloc_fail_after(0);
+	MRegCvarList list;
+	mock_alloc_reset();
+	ASSERT_PTR_NULL(list.find("some_cvar"));
+	MRegCvar *result = list.add("some_cvar");
+	ASSERT_PTR_NOT_NULL(result);
+	ASSERT_TRUE(list.find("some_cvar") == result);
+
+	PASS();
+	return 0;
+}
+
+// ============================================================
 // main
 // ============================================================
 
@@ -305,6 +345,10 @@ int main(void)
 	mock_reset();
 
 	printf("test_mreg_malloc:\n");
+
+	// Constructor malloc failure tests
+	fail |= test_regcmdlist_ctor_calloc_fail();
+	fail |= test_regcvarlist_ctor_calloc_fail();
 
 	// MRegCmdList malloc failure tests
 	fail |= test_regcmdlist_add_realloc_fail();
