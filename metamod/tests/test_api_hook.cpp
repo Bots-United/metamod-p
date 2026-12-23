@@ -1581,6 +1581,84 @@ static int test_reentry_does_not_clobber_outer_flag(void)
 	return 0;
 }
 
+// Nested call entered with the flag set must run its plugins with the flag
+// cleared, and set it again for the outer call before returning.
+
+static mBOOL g_flag_seen_in_nested;
+static mBOOL g_flag_after_nested;
+
+static void plugin1_pre_GameInit_rebuild_then_reenter(void)
+{
+	plugin1_pre_funcs.pfnGameInit = NULL;
+	Plugins->rebuild_hook_lists();
+	call_hooked_GameInit();
+	g_flag_after_nested = hook_list_tables_updated;
+	RETURN_META(MRES_IGNORED);
+}
+
+static void plugin2_pre_GameInit_record_flag(void)
+{
+	// The first call is the nested one.
+	if (g_plugin2_pre_called++ == 0)
+		g_flag_seen_in_nested = hook_list_tables_updated;
+	RETURN_META(MRES_IGNORED);
+}
+
+static int plugin1_pre_Spawn_rebuild_then_reenter(edict_t *)
+{
+	plugin1_pre_funcs.pfnSpawn = NULL;
+	Plugins->rebuild_hook_lists();
+	call_hooked_Spawn();
+	g_flag_after_nested = hook_list_tables_updated;
+	RETURN_META_VALUE(MRES_IGNORED, 0);
+}
+
+static int plugin2_pre_Spawn_record_flag(edict_t *)
+{
+	// The first call is the nested one.
+	if (g_plugin2_pre_called++ == 0)
+		g_flag_seen_in_nested = hook_list_tables_updated;
+	RETURN_META_VALUE(MRES_IGNORED, 0);
+}
+
+static int test_reentry_clears_and_restores_flag_void(void)
+{
+	TEST("dispatch void - nested call clears rebuild flag and restores it");
+	setup_two_plugins();
+	plugin1_pre_funcs.pfnGameInit = plugin1_pre_GameInit_rebuild_then_reenter;
+	plugin2_pre_funcs.pfnGameInit = plugin2_pre_GameInit_record_flag;
+	g_flag_seen_in_nested = mTRUE;
+	g_flag_after_nested = mFALSE;
+
+	call_hooked_GameInit();
+	ASSERT_INT(g_plugin2_pre_called, 2);
+	ASSERT_TRUE(g_flag_seen_in_nested == mFALSE);
+	ASSERT_TRUE(g_flag_after_nested == mTRUE);
+
+	teardown();
+	PASS();
+	return 0;
+}
+
+static int test_reentry_clears_and_restores_flag_return(void)
+{
+	TEST("dispatch return - nested call clears rebuild flag and restores it");
+	setup_two_plugins();
+	plugin1_pre_funcs.pfnSpawn = plugin1_pre_Spawn_rebuild_then_reenter;
+	plugin2_pre_funcs.pfnSpawn = plugin2_pre_Spawn_record_flag;
+	g_flag_seen_in_nested = mTRUE;
+	g_flag_after_nested = mFALSE;
+
+	call_hooked_Spawn();
+	ASSERT_INT(g_plugin2_pre_called, 2);
+	ASSERT_TRUE(g_flag_seen_in_nested == mFALSE);
+	ASSERT_TRUE(g_flag_after_nested == mTRUE);
+
+	teardown();
+	PASS();
+	return 0;
+}
+
 // ============================================================
 // main
 // ============================================================
@@ -1666,6 +1744,8 @@ int main(void)
 	fail |= test_flag_cleared_after_outermost_returns();
 	fail |= test_reentry_rebuild_propagates_return_type();
 	fail |= test_reentry_does_not_clobber_outer_flag();
+	fail |= test_reentry_clears_and_restores_flag_void();
+	fail |= test_reentry_clears_and_restores_flag_return();
 
 	printf("\n%d/%d tests passed\n", tests_passed, tests_run);
 	return fail ? EXIT_FAILURE : EXIT_SUCCESS;
