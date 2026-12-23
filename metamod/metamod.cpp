@@ -322,12 +322,11 @@ mBOOL DLLINTERNAL meta_init_gamedll(void) {
 		// our gamedir, and truncate to get the game name.
 		// (note check for both linux and win32 full pathname.)
 		STRNCPY(GameDLL.gamedir, gamedir, sizeof(GameDLL.gamedir));
-		// No slash at all in win32 drive-relative path (ie "D:blah").
 		cp=strrchr(gamedir, '/');
 		if(cp)
 			cp++;
 		else
-			cp=gamedir;
+			cp=gamedir+2;	// win32 drive-relative path (ie "D:blah")
 		STRNCPY(GameDLL.name, cp, sizeof(GameDLL.name));
 	}
 	else {
