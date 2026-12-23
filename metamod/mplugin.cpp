@@ -237,7 +237,7 @@ mBOOL DLLINTERNAL MPlugin::plugin_parseline(const char *fname, int loader_index)
 mBOOL DLLINTERNAL MPlugin::check_input(void) {
 	// doublecheck our input/state
 	if(status < PL_VALID) {
-		META_WARNING("dll: Tried to operate on plugin[%d] with a non-valid status (%d)", index, str_status());
+		META_WARNING("dll: Tried to operate on plugin[%d] with a non-valid status (%s)", index, str_status());
 		RETURN_ERRNO(mFALSE, ME_ARGUMENT);
 	}
 	if(!file || !file[0]) {
