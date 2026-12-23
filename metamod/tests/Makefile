@@ -42,6 +42,14 @@ test_osdep: test_osdep.o $(COMMON_OBJS)
 test_log_meta: test_log_meta.o $(COMMON_OBJS)
 	${CXX} $(EXTRA_FLAGS) -o $@ $^ -ldl
 
+# Same tests against the vsnprintf semantics of Win32
+%_msvcrt.o: ../%.cpp msvcrt_vsnprintf.h
+	${CXX} ${TEST_CXXFLAGS} -include msvcrt_vsnprintf.h -MMD -c $< -o $@
+
+test_log_meta_msvcrt: test_log_meta.o log_meta_msvcrt.o osdep_msvcrt.o \
+    $(filter-out log_meta.o osdep.o,$(COMMON_OBJS))
+	${CXX} $(EXTRA_FLAGS) -o $@ $^ -ldl
+
 test_mreg: test_mreg.o $(EXTENDED_OBJS)
 	${CXX} $(EXTRA_FLAGS) -o $@ $^ -ldl
 
@@ -180,7 +188,7 @@ test_osdep_linkent_win32: test_osdep_linkent_win32.o $(COMMON_OBJS) \
 # Aggregate targets
 # ============================================================
 
-ALL_TESTS = test_support_meta test_osdep test_log_meta test_vdate \
+ALL_TESTS = test_support_meta test_osdep test_log_meta test_log_meta_msvcrt test_vdate \
     test_mreg test_mreg_malloc test_mplayer test_conf_meta \
     test_game_support test_game_autodetect test_engineinfo \
     test_sdk_util test_api_hook test_api_info \
