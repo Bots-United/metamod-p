@@ -30,6 +30,10 @@ static int stub_isbadreadptr_fail_after = -1;
 static int stub_isbadreadptr_call_count = 0;
 static int stub_isbadstringptr_fail_after = -1;
 static int stub_isbadstringptr_call_count = 0;
+static int stub_calloc_fail_after = -1;
+static int stub_calloc_call_count = 0;
+static int stub_virtualalloc_fail_after = -1;
+static int stub_virtualalloc_call_count = 0;
 
 void win32_stub_reset(void)
 {
@@ -43,6 +47,10 @@ void win32_stub_reset(void)
 	stub_isbadreadptr_call_count = 0;
 	stub_isbadstringptr_fail_after = -1;
 	stub_isbadstringptr_call_count = 0;
+	stub_calloc_fail_after = -1;
+	stub_calloc_call_count = 0;
+	stub_virtualalloc_fail_after = -1;
+	stub_virtualalloc_call_count = 0;
 }
 
 void win32_stub_set_createfile_fail(bool fail) { stub_force_createfile_fail = fail; }
@@ -52,6 +60,8 @@ void win32_stub_set_virtualprotect_fail(bool fail) { stub_force_virtualprotect_f
 void win32_stub_set_isbadreadptr(bool bad) { stub_force_isbadreadptr = bad; }
 void win32_stub_set_isbadreadptr_fail_after(int n) { stub_isbadreadptr_fail_after = n; stub_isbadreadptr_call_count = 0; }
 void win32_stub_set_isbadstringptr_fail_after(int n) { stub_isbadstringptr_fail_after = n; stub_isbadstringptr_call_count = 0; }
+void win32_stub_set_calloc_fail_after(int n) { stub_calloc_fail_after = n; stub_calloc_call_count = 0; }
+void win32_stub_set_virtualalloc_fail_after(int n) { stub_virtualalloc_fail_after = n; stub_virtualalloc_call_count = 0; }
 
 // ============================================================
 // File handle tracking (maps HANDLE → fd/mmap info)
@@ -250,6 +260,9 @@ void *VirtualAlloc(void *lpAddress, unsigned long dwSize, DWORD flAllocationType
                    DWORD flProtect)
 {
 	(void)lpAddress; (void)flAllocationType; (void)flProtect;
+	if (stub_virtualalloc_fail_after >= 0 &&
+	    stub_virtualalloc_call_count++ >= stub_virtualalloc_fail_after)
+		return NULL;
 	void *p = __real_calloc ? __real_calloc(1, dwSize) : calloc(1, dwSize);
 	if (p && valloc_count < MAX_VALLOCS)
 		valloc_ptrs[valloc_count++] = p;
@@ -294,6 +307,9 @@ void win32_stub_free_tracked_callocs(void)
 
 extern "C" void *__wrap_calloc(size_t nmemb, size_t size)
 {
+	if (stub_calloc_fail_after >= 0 &&
+	    stub_calloc_call_count++ >= stub_calloc_fail_after)
+		return NULL;
 	void *p = __real_calloc(nmemb, size);
 	if (tracking_callocs_enabled && p && tracked_calloc_count < MAX_TRACKED_CALLOCS)
 		tracked_calloc_ptrs[tracked_calloc_count++] = p;
