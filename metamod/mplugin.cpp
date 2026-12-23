@@ -237,7 +237,7 @@ mBOOL DLLINTERNAL MPlugin::plugin_parseline(const char *fname, int loader_index)
 mBOOL DLLINTERNAL MPlugin::check_input(void) {
 	// doublecheck our input/state
 	if(status < PL_VALID) {
-		META_WARNING("dll: Tried to operate on plugin[%d] with a non-valid status (%d)", index, str_status());
+		META_WARNING("dll: Tried to operate on plugin[%d] with a non-valid status (%s)", index, str_status());
 		RETURN_ERRNO(mFALSE, ME_ARGUMENT);
 	}
 	if(!file || !file[0]) {
@@ -889,7 +889,10 @@ mBOOL DLLINTERNAL MPlugin::attach(PLUG_LOADTIME now) {
 		} else { \
 			memset(struct_field, 0, TABLE_SIZE); \
 		} \
-		if(meta_table.pfnGetFuncs(struct_field, vers_pass)) { \
+		if(!struct_field) { \
+			META_WARNING("dll: Failed malloc() for %s table of plugin '%s'", STR_GetFuncs, desc); \
+		} \
+		else if(meta_table.pfnGetFuncs(struct_field, vers_pass)) { \
 			META_DEBUG(3, ("dll: Plugin '%s': Found %s", desc, STR_GetFuncs)); \
 		} \
 		else { \

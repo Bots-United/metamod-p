@@ -42,6 +42,14 @@ test_osdep: test_osdep.o $(COMMON_OBJS)
 test_log_meta: test_log_meta.o $(COMMON_OBJS)
 	${CXX} $(EXTRA_FLAGS) -o $@ $^ -ldl
 
+# Same tests against the vsnprintf semantics of Win32
+%_msvcrt.o: ../%.cpp msvcrt_vsnprintf.h
+	${CXX} ${TEST_CXXFLAGS} -include msvcrt_vsnprintf.h -MMD -c $< -o $@
+
+test_log_meta_msvcrt: test_log_meta.o log_meta_msvcrt.o osdep_msvcrt.o \
+    $(filter-out log_meta.o osdep.o,$(COMMON_OBJS))
+	${CXX} $(EXTRA_FLAGS) -o $@ $^ -ldl
+
 test_mreg: test_mreg.o $(EXTENDED_OBJS)
 	${CXX} $(EXTRA_FLAGS) -o $@ $^ -ldl
 
@@ -56,7 +64,7 @@ test_conf_meta: test_conf_meta.o $(COMMON_OBJS) conf_meta.o
 
 test_game_support: test_game_support.o $(COMMON_OBJS) game_support.o \
     game_autodetect.o osdep_detect_gamedll_linux.o conf_meta.o fake_gamedll.so
-	${CXX} $(EXTRA_FLAGS) -o $@ $(filter %.o,$^) -ldl
+	${CXX} $(EXTRA_FLAGS) -o $@ $(filter %.o,$^) -ldl -Wl,--wrap=close
 
 test_game_autodetect: test_game_autodetect.o $(COMMON_OBJS) game_autodetect.o \
     osdep_detect_gamedll_linux.o fake_gamedll.so
@@ -115,7 +123,7 @@ METAMOD_EXTRA = metamod.o game_support.o game_autodetect.o engineinfo.o \
     osdep_linkent_linux.o osdep_detect_gamedll_linux.o mutil.o
 
 test_metamod: test_metamod.o $(EXTENDED_OBJS) $(METAMOD_EXTRA)
-	${CXX} $(EXTRA_FLAGS) -o $@ $^ -ldl
+	${CXX} $(EXTRA_FLAGS) -o $@ $^ -ldl -Wl,--wrap=calloc
 
 test_mlist: test_mlist.o $(EXTENDED_OBJS) fake_mm_plugin.so
 	${CXX} $(EXTRA_FLAGS) -o $@ $(filter %.o,$^) -ldl -Wl,--wrap=realloc
@@ -180,7 +188,7 @@ test_osdep_linkent_win32: test_osdep_linkent_win32.o $(COMMON_OBJS) \
 # Aggregate targets
 # ============================================================
 
-ALL_TESTS = test_support_meta test_osdep test_log_meta test_vdate \
+ALL_TESTS = test_support_meta test_osdep test_log_meta test_log_meta_msvcrt test_vdate \
     test_mreg test_mreg_malloc test_mplayer test_conf_meta \
     test_game_support test_game_autodetect test_engineinfo \
     test_sdk_util test_api_hook test_api_info \

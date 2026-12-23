@@ -32,6 +32,7 @@ static DLHANDLE dlopen_mocked(const char *filename);
 static DLFUNC dlsym_mocked(DLHANDLE handle, const char *string);
 static int dlclose_mocked(DLHANDLE handle);
 static const char *dlerror_mocked(void);
+static void *calloc_mocked(size_t nmemb, size_t size);
 
 // Redirect DLOPEN/DLSYM/DLCLOSE/DLERROR to mocked versions.
 // The originals are inline functions in osdep.h (already included above).
@@ -40,6 +41,7 @@ static const char *dlerror_mocked(void);
 #define DLSYM dlsym_mocked
 #define DLCLOSE dlclose_mocked
 #define DLERROR dlerror_mocked
+#define calloc calloc_mocked
 
 #include "../mplugin.cpp"
 
@@ -47,6 +49,7 @@ static const char *dlerror_mocked(void);
 #undef DLSYM
 #undef DLCLOSE
 #undef DLERROR
+#undef calloc
 
 // ============================================================
 // Mock dl* state
@@ -55,6 +58,7 @@ static const char *dlerror_mocked(void);
 static const void *FAKE_HANDLE = (const void *)0xDEAD0001;
 
 static bool g_dlopen_fail;
+static int g_calloc_fail_nth;
 static bool g_dlclose_called;
 static int g_dlclose_return;
 
@@ -82,6 +86,7 @@ static bool g_meta_query_null_info;
 static META_ERRNO g_meta_query_errno;
 static char g_plugin_ifvers[32];
 static bool g_provide_api_tables;
+static bool g_getentityapi2_called;
 
 // ============================================================
 // Fake plugin callback functions
@@ -117,6 +122,7 @@ static void fake_GameInit(void)
 
 static int fake_GetEntityAPI2(DLL_FUNCTIONS *pTable, int *)
 {
+	g_getentityapi2_called = true;
 	if (pTable) {
 		memset(pTable, 0, sizeof(*pTable));
 		pTable->pfnGameInit = fake_GameInit;
@@ -186,6 +192,13 @@ static const char *dlerror_mocked(void)
 	return "mocked dlerror";
 }
 
+static void *calloc_mocked(size_t nmemb, size_t size)
+{
+	if (g_calloc_fail_nth >= 0 && g_calloc_fail_nth-- == 0)
+		return NULL;
+	return calloc(nmemb, size);
+}
+
 // ============================================================
 // Test infrastructure
 // ============================================================
@@ -199,6 +212,7 @@ static enginefuncs_t g_test_pl_funcs;
 static void reset_mock_dl(void)
 {
 	g_dlopen_fail = false;
+	g_calloc_fail_nth = -1;
 	g_dlclose_called = false;
 	g_dlclose_return = 0;
 
@@ -224,6 +238,7 @@ static void reset_mock_dl(void)
 	g_meta_query_null_info = false;
 	g_meta_query_errno = ME_NOERROR;
 	g_provide_api_tables = false;
+	g_getentityapi2_called = false;
 
 	memset(&g_fake_info, 0, sizeof(g_fake_info));
 	g_fake_info.ifvers = g_plugin_ifvers;
@@ -423,6 +438,26 @@ static int test_load_null_info_with_stale_ifversion(void)
 	ASSERT_TRUE(ret == mFALSE);
 	ASSERT_TRUE(meta_errno == ME_NULLRESULT);
 	ASSERT_TRUE(plug.status == PL_BADFILE);
+	teardown_globals();
+	PASS();
+	return 0;
+}
+
+static int test_load_api_table_alloc_fail(void)
+{
+	TEST("load - failed api table allocation skips table");
+	setup_globals();
+	g_provide_api_tables = true;
+	// The first two are the plugin's copies of the gamedll tables.
+	g_calloc_fail_nth = 2;
+	MPlugin plug;
+	setup_plugin_for_load(&plug, "dlls/tablefail.so");
+	mBOOL ret = plug.load(PT_ANYTIME);
+	ASSERT_TRUE(g_calloc_fail_nth == -1);
+	ASSERT_TRUE(ret == mTRUE);
+	ASSERT_TRUE(!g_getentityapi2_called);
+	ASSERT_PTR_NULL(plug.tables.dllapi);
+	plug.free_api_pointers();
 	teardown_globals();
 	PASS();
 	return 0;
@@ -1467,6 +1502,7 @@ int main(void)
 	fail |= test_load_null_info();
 	fail |= test_load_query_ok_with_stale_errno();
 	fail |= test_load_null_info_with_stale_ifversion();
+	fail |= test_load_api_table_alloc_fail();
 	fail |= test_load_missing_meta_attach();
 	fail |= test_load_meta_attach_error();
 	fail |= test_load_loadtime_not_allowed();

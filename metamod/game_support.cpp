@@ -93,6 +93,7 @@ const game_modinfo_t * DLLINTERNAL lookup_game(const char *name) {
 mBOOL DLLINTERNAL install_gamedll(char *from, const char *to) {
 	int length_in;
 	int length_out;
+	int close_ret;
 	
 	if(!from)
 		return mFALSE;
@@ -103,23 +104,35 @@ mBOOL DLLINTERNAL install_gamedll(char *from, const char *to) {
 	
 	// If the file seems to exist in the cache.
 	if(cachefile) {
+		// An empty file would block later installs.
+		if(length_in <= 0) {
+			META_DEBUG(3, ("Installing gamedll from cache: File %s is empty in cache.", from) );
+			FREE_FILE(cachefile);
+			return(mFALSE);
+		}
+
 		int fd=open(to, O_WRONLY|O_CREAT|O_EXCL|O_BINARY, S_IRUSR|S_IWUSR|S_IRGRP|S_IWGRP);
 		
 		if(fd < 0) {
 			META_DEBUG(3, ("Installing gamedll from cache: Failed to create file %s: %s", to, strerror(errno)) );
 			FREE_FILE(cachefile);
+			// Not ours to delete, but it can't be loaded and prevents install.
+			struct stat st;
+			if(stat(to, &st) == 0 && S_ISREG(st.st_mode) && st.st_size == 0)
+				META_WARNING("Can't install gamedll from cache, because file '%s' exists but is empty; please delete it", to);
 			return(mFALSE);
 		}
 		
 		length_out=write(fd, cachefile, length_in);
 		FREE_FILE(cachefile);
-		close(fd);
+		// Some filesystems report failed write only on close.
+		close_ret=close(fd);
 		
 		// Writing the file was not successfull
-		if(length_out != length_in) {
-			META_DEBUG(3,("Installing gamedll from chache: Failed to write all %d bytes to file, only %d written: %s", length_in, length_out, strerror(errno)));
+		if(length_out != length_in || close_ret != 0) {
+			META_DEBUG(3,("Installing gamedll from cache: Failed to write all %d bytes to file, only %d written: %s", length_in, length_out, strerror(errno)));
 			// Let's not leave a mess but clean up nicely. Also when nothing
-			// was written, since empty file would block later installs.
+			// was written, since an empty file would block later installs.
 			unlink(to);
 			
 			return(mFALSE);

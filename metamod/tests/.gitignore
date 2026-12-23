@@ -10,6 +10,7 @@ vgcore.*
 test_support_meta
 test_osdep
 test_log_meta
+test_log_meta_msvcrt
 test_vdate
 test_mreg
 test_mreg_malloc

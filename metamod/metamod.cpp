@@ -198,6 +198,11 @@ int DLLINTERNAL metamod_startup(void) {
 
 	// Prepare for registered user messages from gamedll.
 	RegMsgs = new MRegMsgList();
+
+	if(!RegCmds || !RegCvars || !RegMsgs) {
+		META_ERROR("Failed to allocate registration lists; exiting...");
+		return(0);
+	}
 	
 	// Copy, and store pointer in Engine struct.  Yes, we could just store
 	// the actual engine_t struct in Engine, but then it wouldn't be a
@@ -249,6 +254,10 @@ int DLLINTERNAL metamod_startup(void) {
 				Config->plugins_file, mmfile);
 
 	Plugins = new MPluginList(mmfile);
+	if(!Plugins) {
+		META_ERROR("Failed to allocate plugin list; exiting...");
+		return(0);
+	}
 
 	if(!meta_load_gamedll()) {
 		META_ERROR("Failure to load game DLL; exiting...");
@@ -313,12 +322,11 @@ mBOOL DLLINTERNAL meta_init_gamedll(void) {
 		// our gamedir, and truncate to get the game name.
 		// (note check for both linux and win32 full pathname.)
 		STRNCPY(GameDLL.gamedir, gamedir, sizeof(GameDLL.gamedir));
-		// No slash at all in win32 drive-relative path (ie "D:blah").
 		cp=strrchr(gamedir, '/');
 		if(cp)
 			cp++;
 		else
-			cp=gamedir;
+			cp=gamedir+2;	// win32 drive-relative path (ie "D:blah")
 		STRNCPY(GameDLL.name, cp, sizeof(GameDLL.name));
 	}
 	else {

@@ -45,6 +45,8 @@ char* UTIL_VarArgs( char *format, ... )
 	va_start (argptr, format);
 	vsnprintf (string, sizeof(string), format, argptr);
 	va_end (argptr);
+	// win32 _vsnprintf doesn't terminate on truncation
+	string[sizeof(string)-1]='\0';
 
 	return string;
 }
@@ -62,6 +64,8 @@ void UTIL_LogPrintf( char *fmt, ... )
 	va_start ( argptr, fmt );
 	vsnprintf ( string, sizeof(string), fmt, argptr );
 	va_end   ( argptr );
+	// win32 _vsnprintf doesn't terminate on truncation
+	string[sizeof(string)-1]='\0';
 
 	// Print to server console
 	ALERT( at_logged, "%s", string );
