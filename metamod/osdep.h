@@ -211,7 +211,7 @@ mBOOL DLLINTERNAL os_safe_call(REG_CMD_FN pfn);
 	#include <io.h>
 	#include <direct.h>
 	
-	#define sleep(x) Sleep(x*1000)
+	#define sleep(x) Sleep((x)*1000)
 
 	// Fixed MSVC compiling, by Nikolay "The Storm" Baklicharov.
 	#if defined(__GNUC__) || defined (_MSC_VER) && _MSC_VER >= 1400

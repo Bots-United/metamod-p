@@ -88,10 +88,7 @@ int DLLINTERNAL valid_gamedir_file(const char *path) {
 		return(FALSE);
 	}
 
-	if(ret==0 && reg && size)
-		return(TRUE);
-	else
-		return(FALSE);
+	return(TRUE);
 }
 
 // Turns path into a full path:
