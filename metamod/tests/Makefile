@@ -123,7 +123,7 @@ METAMOD_EXTRA = metamod.o game_support.o game_autodetect.o engineinfo.o \
     osdep_linkent_linux.o osdep_detect_gamedll_linux.o mutil.o
 
 test_metamod: test_metamod.o $(EXTENDED_OBJS) $(METAMOD_EXTRA)
-	${CXX} $(EXTRA_FLAGS) -o $@ $^ -ldl
+	${CXX} $(EXTRA_FLAGS) -o $@ $^ -ldl -Wl,--wrap=calloc
 
 test_mlist: test_mlist.o $(EXTENDED_OBJS) fake_mm_plugin.so
 	${CXX} $(EXTRA_FLAGS) -o $@ $(filter %.o,$^) -ldl -Wl,--wrap=realloc

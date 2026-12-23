@@ -889,7 +889,10 @@ mBOOL DLLINTERNAL MPlugin::attach(PLUG_LOADTIME now) {
 		} else { \
 			memset(struct_field, 0, TABLE_SIZE); \
 		} \
-		if(meta_table.pfnGetFuncs(struct_field, vers_pass)) { \
+		if(!struct_field) { \
+			META_WARNING("dll: Failed malloc() for %s table of plugin '%s'", STR_GetFuncs, desc); \
+		} \
+		else if(meta_table.pfnGetFuncs(struct_field, vers_pass)) { \
 			META_DEBUG(3, ("dll: Plugin '%s': Found %s", desc, STR_GetFuncs)); \
 		} \
 		else { \

@@ -178,6 +178,56 @@ static int test_startup_allocates_reg_lists(void)
 	return 0;
 }
 
+// Linked with --wrap=calloc; fails allocations of the given size
+static size_t mock_calloc_fail_size = 0;
+extern "C" void *__real_calloc(size_t nmemb, size_t size);
+extern "C" void *__wrap_calloc(size_t nmemb, size_t size)
+{
+	if (mock_calloc_fail_size && nmemb * size == mock_calloc_fail_size)
+		return NULL;
+	return __real_calloc(nmemb, size);
+}
+
+static int startup_with_failed_alloc(size_t size)
+{
+	mock_reset();
+	mock_set_gamedir("cstrike");
+	Config = &static_config;
+	memset(Config, 0, sizeof(*Config));
+	mock_calloc_fail_size = size;
+	int ret = metamod_startup();
+	mock_calloc_fail_size = 0;
+	return ret;
+}
+
+static int startup_error_logged(const char *text)
+{
+	for (int i = 0; i < mock_get_alert_count(); i++)
+		if (strstr(mock_get_alert_msg(i), text))
+			return 1;
+	return 0;
+}
+
+static int test_startup_list_alloc_fail(void)
+{
+	TEST("metamod_startup - returns 0 when list allocation fails");
+	const size_t reg_sizes[] = {
+		sizeof(MRegCmdList), sizeof(MRegCvarList), sizeof(MRegMsgList)
+	};
+	for (size_t i = 0; i < sizeof(reg_sizes) / sizeof(reg_sizes[0]); i++) {
+		ASSERT_INT(startup_with_failed_alloc(reg_sizes[i]), 0);
+		ASSERT_TRUE(startup_error_logged("registration lists"));
+		cleanup_startup_allocs();
+	}
+	ASSERT_INT(startup_with_failed_alloc(sizeof(MPluginList)), 0);
+	ASSERT_TRUE(Plugins == NULL);
+	ASSERT_TRUE(startup_error_logged("plugin list"));
+	cleanup_startup_allocs();
+
+	PASS();
+	return 0;
+}
+
 // ============================================================
 // metamod_startup - localinfo branches
 // ============================================================
@@ -449,6 +499,7 @@ int main(void)
 	fail |= test_startup_prints_banner();
 	fail |= test_startup_sets_gamedll();
 	fail |= test_startup_allocates_reg_lists();
+	fail |= test_startup_list_alloc_fail();
 	fail |= test_startup_localinfo_debug();
 	fail |= test_startup_localinfo_pluginsfile();
 	fail |= test_startup_localinfo_execcfg();

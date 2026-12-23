@@ -198,6 +198,11 @@ int DLLINTERNAL metamod_startup(void) {
 
 	// Prepare for registered user messages from gamedll.
 	RegMsgs = new MRegMsgList();
+
+	if(!RegCmds || !RegCvars || !RegMsgs) {
+		META_ERROR("Failed to allocate registration lists; exiting...");
+		return(0);
+	}
 	
 	// Copy, and store pointer in Engine struct.  Yes, we could just store
 	// the actual engine_t struct in Engine, but then it wouldn't be a
@@ -249,6 +254,10 @@ int DLLINTERNAL metamod_startup(void) {
 				Config->plugins_file, mmfile);
 
 	Plugins = new MPluginList(mmfile);
+	if(!Plugins) {
+		META_ERROR("Failed to allocate plugin list; exiting...");
+		return(0);
+	}
 
 	if(!meta_load_gamedll()) {
 		META_ERROR("Failure to load game DLL; exiting...");
