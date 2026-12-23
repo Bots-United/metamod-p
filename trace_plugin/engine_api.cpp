@@ -235,6 +235,8 @@ FORCE_STACK_ALIGN void engClientCommand(edict_t *pEdict, char *szFmt, ...) {
 	va_start(ap, szFmt);
 	vsnprintf(buf, sizeof(buf), szFmt, ap);
 	va_end(ap);
+	// win32 _vsnprintf doesn't terminate on truncation
+	buf[sizeof(buf)-1]='\0';
 	cp=buf+strlen(buf)-1;
 	if(*cp=='\n') *cp='\0';
 	ENGINE_TRACE(pfnClientCommand, P_PRE, ("cmd='%s'", buf));
@@ -360,6 +362,8 @@ FORCE_STACK_ALIGN void AlertMessage(ALERT_TYPE atype, char *szFmt, ...) {
 	va_start(ap, szFmt);
 	vsnprintf(buf, sizeof(buf), szFmt, ap);
 	va_end(ap);
+	// win32 _vsnprintf doesn't terminate on truncation
+	buf[sizeof(buf)-1]='\0';
 	ENGINE_TRACE(pfnAlertMessage, P_PRE, ("atype=%s(%d) msg=%s", astr, 
 				atype, buf));
 	RETURN_META(MRES_IGNORED);
@@ -374,6 +378,8 @@ FORCE_STACK_ALIGN void EngineFprintf(void *pfile, char *szFmt, ...) {
 	va_start(ap, szFmt);
 	vsnprintf(buf, sizeof(buf), szFmt, ap);
 	va_end(ap);
+	// win32 _vsnprintf doesn't terminate on truncation
+	buf[sizeof(buf)-1]='\0';
 	ENGINE_TRACE(pfnEngineFprintf, P_PRE, ("line=%s", buf));
 	RETURN_META(MRES_IGNORED);
 }

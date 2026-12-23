@@ -128,6 +128,8 @@ FORCE_STACK_ALIGN void wd_AlertMessage(ALERT_TYPE atype, char *szFmt, ...) {
 	va_start(ap, szFmt);
 	vsnprintf(buf, sizeof(buf), szFmt, ap);
 	va_end(ap);
+	// win32 _vsnprintf doesn't terminate on truncation
+	buf[sizeof(buf)-1]='\0';
 
 	// Team "...." triggered ...
 	if((cp=buf) && (cp[0]=='T') 
